@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html>
 <head>
     <base target="_top">
@@ -612,7 +612,7 @@
                 </div>
                 <div class="section-content">
                     <div class="form-group">
-                        <label>Select Sheet to Analyze</label>
+                        <label for="sheetSelector">Select Sheet to Analyze</label>
                         <select id="sheetSelector">
                             <option value="">Loading sheets...</option>
                         </select>
@@ -730,7 +730,7 @@
                 </div>
                 <div class="section-content">
                     <div class="form-group">
-                        <label>Audit Scope</label>
+                        <label for="auditScope">Audit Scope</label>
                         <select id="auditScope">
                             <option value="current">Current Sheet Only</option>
                             <option value="all">All Sheets in Workbook</option>
@@ -798,7 +798,7 @@
                     <strong>Getting Started:</strong><br>
                     1. Select a sheet and click "Analyze Selected Sheet"<br>
                     2. Use "Generate Visual Map" to see validation rules highlighted<br>
-                    3. Run "Full Audit" to get a comprehensive report<br>
+                    3. Run "Full Audit" to get a complete report<br>
                     4. Check for broken rules to maintain data integrity<br><br>
                     
                     <strong>Visual Map Colors:</strong><br>
@@ -883,7 +883,7 @@
             let html = '<option value="">Select a sheet...</option>';
             sheetList.forEach(sheet => {
                 const selected = sheet.isActive ? ' selected' : '';
-                html += `<option value="${sheet.name}"${selected}>${sheet.name}${sheet.isActive ? ' (Active)' : ''}</option>`;
+                html += `<option value="${escapeHtml(sheet.name)}"${selected}>${escapeHtml(sheet.name)}${sheet.isActive ? ' (Active)' : ''}</option>`;
             });
 
             sheetSelector.innerHTML = html;
@@ -944,7 +944,7 @@
                 let html = '';
                 Object.entries(result.ruleTypes).forEach(([type, count]) => {
                     const displayName = type.replace(/_/g, ' ').toLowerCase();
-                    html += `<div style="margin-bottom: 4px;"><strong>${displayName}:</strong> ${count} rules</div>`;
+                    html += `<div style="margin-bottom: 4px;"><strong>${escapeHtml(displayName)}:</strong> ${escapeHtml(count)} rules</div>`;
                 });
                 
                 ruleTypesList.innerHTML = html;
@@ -975,7 +975,7 @@
                     console.error('Error getting range details:', error);
                     showAlert('Error analyzing selected range', 'error');
                 })
-                .getRangeValidationDetails(SpreadsheetApp.getActiveRange().getA1Notation());
+                .getActiveRangeValidationDetails();
         }
 
         function displayRangeRuleDetails(details) {
@@ -998,19 +998,19 @@
             ruleDetailsContent.innerHTML = `
                 <div class="rule-property">
                     <span class="label">Cell:</span>
-                    <span class="value">${rule.address}</span>
+                    <span class="value">${escapeHtml(rule.address)}</span>
                 </div>
                 <div class="rule-property">
                     <span class="label">Type:</span>
-                    <span class="value">${rule.criteriaType}</span>
+                    <span class="value">${escapeHtml(rule.criteriaType)}</span>
                 </div>
                 <div class="rule-property">
                     <span class="label">Criteria:</span>
-                    <span class="value">${rule.criteriaDisplay}</span>
+                    <span class="value">${escapeHtml(rule.criteriaDisplay)}</span>
                 </div>
                 <div class="rule-property">
                     <span class="label">Current Value:</span>
-                    <span class="value">${rule.currentValue}</span>
+                    <span class="value">${escapeHtml(rule.currentValue)}</span>
                 </div>
                 <div class="rule-property">
                     <span class="label">Valid:</span>
@@ -1018,7 +1018,7 @@
                 </div>
                 <div class="rule-property">
                     <span class="label">Help Text:</span>
-                    <span class="value">${rule.helpText || 'None'}</span>
+                    <span class="value">${escapeHtml(rule.helpText || 'None')}</span>
                 </div>
             `;
             
@@ -1041,7 +1041,7 @@
                     hideProgress();
                     
                     if (result.success) {
-                        showAlert(`Visual map generated! ${result.rulesCreated} cells highlighted with validation rules.`, 'success');
+                        showAlert(`Visual map generated! ${result.cellsHighlighted} cells highlighted using ${result.rulesCreated} formatting rules.`, 'success');
                         
                         // Show rule details panel
                         document.getElementById('ruleDetailsPanel').style.display = 'block';
@@ -1058,8 +1058,35 @@
         }
 
         function clearVisualMap() {
-            showAlert('Visual map cleared. Conditional formatting for validation rules removed.', 'info');
-            // Note: This would need additional backend implementation
+            const selectedSheet = document.getElementById('sheetSelector').value;
+
+            if (!selectedSheet) {
+                showAlert('Please select a sheet first', 'error');
+                return;
+            }
+
+            showProgress(20, 'Clearing highlighting...');
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    hideProgress();
+
+                    if (result.success) {
+                        if (result.rulesRemoved === 0) {
+                            showAlert('No ValidateViz highlighting found on this sheet.', 'info');
+                        } else {
+                            showAlert(`Highlighting cleared. ${result.rulesRemoved} formatting rule(s) removed.`, 'success');
+                        }
+                    } else {
+                        showAlert('Error clearing highlighting: ' + result.error, 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    hideProgress();
+                    console.error('Error clearing highlighting:', error);
+                    showAlert('Error clearing highlighting', 'error');
+                })
+                .clearVisualRuleMap(selectedSheet);
         }
 
         function runFullAudit() {
@@ -1095,7 +1122,7 @@
                     console.error('Error running audit:', error);
                     showAlert('Error running full audit', 'error');
                 })
-                .createValidationAuditSheet(auditScope === 'current' ? selectedSheet : null);
+                .createValidationAuditSheet(auditScope === 'all' ? null : selectedSheet, auditScope === 'all');
         }
 
         function findBrokenRules() {
@@ -1153,9 +1180,9 @@
                 brokenRules.forEach(rule => {
                     html += `
                         <div class="broken-rule-item">
-                            <div class="broken-rule-cell">Cell ${rule.address}</div>
+                            <div class="broken-rule-cell">Cell ${escapeHtml(rule.address)}</div>
                             <div class="broken-rule-details">
-                                Value: "${rule.value}" | Rule: ${rule.criteria}
+                                Value: "${escapeHtml(rule.value)}" | Rule: ${escapeHtml(rule.criteria)}
                             </div>
                         </div>
                     `;
@@ -1217,10 +1244,10 @@
         }
 
         function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
-        }
+      return String(text == null ? '' : text).replace(/[&<>"']/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
     </script>
 </body>
 </html>

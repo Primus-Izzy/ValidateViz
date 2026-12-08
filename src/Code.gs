@@ -25,7 +25,7 @@ const VALIDATION_COLORS = {
 function onOpen() {
   try {
     const ui = SpreadsheetApp.getUi();
-    ui.createMenu('ValidateViz')
+    ui.createAddonMenu()
       .addItem('Open Validation Visualizer', 'openValidationVisualizer')
       .addItem('Generate Rule Map', 'generateRuleMap')
       .addSeparator()
@@ -69,9 +69,17 @@ function analyzeSheetValidation(sheetName = null) {
       throw new Error('Sheet not found: ' + sheetName);
     }
     
+    const settings = getUserSettings();
+    const maxCells = Math.max(100, parseInt(settings.maxCellsToAnalyze, 10) || 5000);
+
     const dataRange = sheet.getDataRange();
-    const numRows = Math.min(dataRange.getNumRows(), 1000); // Limit for performance
+    let numRows = Math.min(dataRange.getNumRows(), 1000); // Limit for performance
     const numCols = Math.min(dataRange.getNumColumns(), 50); // Limit for performance
+
+    // Respect the user's "max cells to analyze" setting
+    if (numRows * numCols > maxCells) {
+      numRows = Math.max(1, Math.floor(maxCells / numCols));
+    }
     
     const analysis = {
       success: true,
@@ -83,50 +91,50 @@ function analyzeSheetValidation(sheetName = null) {
       brokenRules: [],
       timestamp: new Date().toISOString()
     };
-    
-    // Analyze each cell for validation rules
+
+    // Batch-read the whole scan area: two Sheets API calls total, regardless of cell count
+    const scanRange = sheet.getRange(1, 1, numRows, numCols);
+    const validations = scanRange.getDataValidations();
+    const values = scanRange.getValues();
+
+    // Analyze each cell for validation rules (pure in-memory work from here on)
     for (let row = 1; row <= numRows; row++) {
       for (let col = 1; col <= numCols; col++) {
         try {
-          const cell = sheet.getRange(row, col);
-          const validation = cell.getDataValidation();
-          
-          if (validation) {
-            analysis.cellsWithValidation++;
-            
-            const ruleInfo = analyzeValidationRule(validation, cell, row, col);
-            analysis.validationRules.push(ruleInfo);
-            
-            // Count rule types
-            const type = ruleInfo.criteriaType;
-            analysis.ruleTypes[type] = (analysis.ruleTypes[type] || 0) + 1;
-            
-            // Check for broken rules
-            const isValid = checkRuleCompliance(cell, validation);
-            if (!isValid) {
-              analysis.brokenRules.push({
-                row: row,
-                col: col,
-                address: cell.getA1Notation(),
-                value: cell.getValue(),
-                ruleType: ruleInfo.criteriaType,
-                criteria: ruleInfo.criteriaDisplay
-              });
-            }
+          const validation = validations[row - 1][col - 1];
+          if (!validation) {
+            continue;
+          }
+
+          const value = values[row - 1][col - 1];
+          analysis.cellsWithValidation++;
+
+          const ruleInfo = analyzeValidationRule(validation, value, row, col);
+          analysis.validationRules.push(ruleInfo);
+
+          // Count rule types
+          const type = ruleInfo.criteriaType;
+          analysis.ruleTypes[type] = (analysis.ruleTypes[type] || 0) + 1;
+
+          // Check for broken rules
+          if (!ruleInfo.isValid) {
+            analysis.brokenRules.push({
+              row: row,
+              col: col,
+              address: ruleInfo.address,
+              value: value,
+              ruleType: ruleInfo.criteriaType,
+              criteria: ruleInfo.criteriaDisplay
+            });
           }
         } catch (cellError) {
           console.warn(`Error analyzing cell ${row},${col}:`, cellError);
         }
-        
-        // Add periodic delays to avoid timeout
-        if ((row * numCols + col) % 100 === 0) {
-          Utilities.sleep(10);
-        }
       }
     }
-    
+
     return analysis;
-    
+
   } catch (error) {
     console.error('Error analyzing sheet validation:', error);
     return {
@@ -137,47 +145,87 @@ function analyzeSheetValidation(sheetName = null) {
 }
 
 /**
- * Analyzes a specific data validation rule
+ * Converts a 1-based column index to its letter form (handles columns past Z)
  */
-function analyzeValidationRule(validation, cell, row, col) {
+function columnToLetter_(col) {
+  let letter = '';
+  let remaining = col;
+  while (remaining > 0) {
+    const mod = (remaining - 1) % 26;
+    letter = String.fromCharCode(65 + mod) + letter;
+    remaining = Math.floor((remaining - 1) / 26);
+  }
+  return letter;
+}
+
+/**
+ * Builds A1 notation from 1-based row/column indexes without a Sheets API call
+ */
+function toA1Notation_(row, col) {
+  return columnToLetter_(col) + row;
+}
+
+/**
+ * Makes criteria values safe to return to the client.
+ * VALUE_IN_RANGE criteria contain Range objects, which cannot cross google.script.run.
+ */
+function serializeCriteriaValues_(criteriaValues) {
+  try {
+    return (criteriaValues || []).map(value => {
+      if (value && typeof value.getA1Notation === 'function') {
+        return value.getA1Notation();
+      }
+      return value;
+    });
+  } catch (error) {
+    return [];
+  }
+}
+
+/**
+ * Analyzes a specific data validation rule.
+ * Takes the already-read cell value rather than a Range so callers can batch their reads.
+ */
+function analyzeValidationRule(validation, value, row, col) {
+  const address = toA1Notation_(row, col);
   try {
     const criteriaType = validation.getCriteriaType();
     const criteriaValues = validation.getCriteriaValues();
     const helpText = validation.getHelpText();
     const allowInvalid = validation.getAllowInvalid();
-    
+
     const ruleInfo = {
       row: row,
       col: col,
-      address: cell.getA1Notation(),
+      address: address,
       criteriaType: criteriaType.toString(),
-      criteriaValues: criteriaValues,
       criteriaDisplay: getCriteriaDisplayText(criteriaType, criteriaValues),
+      criteriaValues: serializeCriteriaValues_(criteriaValues),
       helpText: helpText || '',
       allowInvalid: allowInvalid,
       color: getValidationColor(criteriaType),
-      currentValue: cell.getValue(),
+      currentValue: value,
       isValid: true
     };
-    
+
     // Check if current value is valid
-    ruleInfo.isValid = checkRuleCompliance(cell, validation);
-    
+    ruleInfo.isValid = checkRuleCompliance(value, validation);
+
     return ruleInfo;
-    
+
   } catch (error) {
     console.error('Error analyzing validation rule:', error);
     return {
       row: row,
       col: col,
-      address: cell.getA1Notation(),
+      address: address,
       criteriaType: 'UNKNOWN',
       criteriaValues: [],
       criteriaDisplay: 'Error analyzing rule',
       helpText: '',
       allowInvalid: true,
       color: '#f1f3f4',
-      currentValue: cell.getValue(),
+      currentValue: value,
       isValid: false,
       error: error.message
     };
@@ -289,11 +337,11 @@ function getValidationColor(criteriaType) {
 }
 
 /**
- * Checks if a cell's current value complies with its validation rule
+ * Checks if a cell value complies with its validation rule.
+ * Takes the value directly so callers can batch-read with Range.getValues().
  */
-function checkRuleCompliance(cell, validation) {
+function checkRuleCompliance(value, validation) {
   try {
-    const value = cell.getValue();
     const criteriaType = validation.getCriteriaType();
     const criteriaValues = validation.getCriteriaValues();
     
@@ -388,6 +436,220 @@ function formatDate(dateValue) {
   }
 }
 
+// Document property holding the signatures of the conditional format rules this add-on applied
+const VALIDATEVIZ_TRACKED_RULES_KEY = 'validateviz_tracked_format_rules';
+
+/**
+ * Collapses a list of {row, col} cells into as few rectangular ranges as possible.
+ * Vertical runs are found per column, then identical runs in adjacent columns are merged.
+ */
+function coalesceCellsToRanges_(sheet, cells) {
+  const rowsByCol = {};
+  cells.forEach(cell => {
+    if (!rowsByCol[cell.col]) {
+      rowsByCol[cell.col] = [];
+    }
+    rowsByCol[cell.col].push(cell.row);
+  });
+
+  // Vertical runs within each column
+  const runs = [];
+  Object.keys(rowsByCol).forEach(colKey => {
+    const col = parseInt(colKey, 10);
+    const rows = rowsByCol[colKey].sort((a, b) => a - b);
+    let start = rows[0];
+    let prev = rows[0];
+
+    for (let i = 1; i < rows.length; i++) {
+      if (rows[i] === prev + 1) {
+        prev = rows[i];
+        continue;
+      }
+      runs.push({ col: col, startRow: start, endRow: prev });
+      start = rows[i];
+      prev = rows[i];
+    }
+    runs.push({ col: col, startRow: start, endRow: prev });
+  });
+
+  // Merge runs covering identical rows in adjacent columns into rectangles
+  const blocksByRows = {};
+  runs.forEach(run => {
+    const key = run.startRow + ':' + run.endRow;
+    if (!blocksByRows[key]) {
+      blocksByRows[key] = [];
+    }
+    blocksByRows[key].push(run.col);
+  });
+
+  const ranges = [];
+  Object.keys(blocksByRows).forEach(key => {
+    const parts = key.split(':');
+    const startRow = parseInt(parts[0], 10);
+    const numRows = parseInt(parts[1], 10) - startRow + 1;
+    const cols = blocksByRows[key].sort((a, b) => a - b);
+
+    let startCol = cols[0];
+    let prevCol = cols[0];
+    for (let i = 1; i < cols.length; i++) {
+      if (cols[i] === prevCol + 1) {
+        prevCol = cols[i];
+        continue;
+      }
+      ranges.push(sheet.getRange(startRow, startCol, numRows, prevCol - startCol + 1));
+      startCol = cols[i];
+      prevCol = cols[i];
+    }
+    ranges.push(sheet.getRange(startRow, startCol, numRows, prevCol - startCol + 1));
+  });
+
+  return ranges;
+}
+
+/**
+ * Builds a stable fingerprint for a conditional format rule so it can be found again later
+ */
+function conditionalRuleSignature_(rule) {
+  let condition = '';
+  let background = '';
+  try {
+    const booleanCondition = rule.getBooleanCondition();
+    if (booleanCondition) {
+      condition = String(booleanCondition.getCriteriaType());
+      background = booleanCondition.getBackground() || '';
+    }
+  } catch (error) {
+    // Gradient rules have no boolean condition; fall through with empty values
+  }
+
+  let ranges = '';
+  try {
+    ranges = rule.getRanges().map(range => range.getA1Notation()).sort().join(',');
+  } catch (error) {
+    ranges = '';
+  }
+
+  return condition + '|' + background + '|' + ranges;
+}
+
+function getTrackedRuleStore_() {
+  try {
+    const stored = PropertiesService.getDocumentProperties().getProperty(VALIDATEVIZ_TRACKED_RULES_KEY);
+    return stored ? JSON.parse(stored) : {};
+  } catch (error) {
+    console.warn('Error reading tracked format rules:', error);
+    return {};
+  }
+}
+
+function saveTrackedRuleStore_(store) {
+  try {
+    PropertiesService.getDocumentProperties()
+      .setProperty(VALIDATEVIZ_TRACKED_RULES_KEY, JSON.stringify(store));
+  } catch (error) {
+    console.warn('Error saving tracked format rules:', error);
+  }
+}
+
+// Tracked rule buckets: the rule map and the broken-rule highlighting are cleared independently
+const VALIDATEVIZ_RULE_KINDS = ['map', 'broken'];
+
+function trackedRuleKey_(sheet, kind) {
+  return sheet.getName() + '::' + kind;
+}
+
+/**
+ * Records the conditional format rules this add-on just applied to a sheet
+ */
+function trackRules_(sheet, kind, rules) {
+  const store = getTrackedRuleStore_();
+  const signatures = [];
+
+  rules.forEach(rule => {
+    const signature = conditionalRuleSignature_(rule);
+    if (signatures.indexOf(signature) === -1) {
+      signatures.push(signature);
+    }
+  });
+
+  store[trackedRuleKey_(sheet, kind)] = signatures;
+  saveTrackedRuleStore_(store);
+}
+
+/**
+ * Filters out the conditional format rules this add-on previously applied to a sheet
+ */
+function removeTrackedRules_(sheet, kinds, rules) {
+  const store = getTrackedRuleStore_();
+  let signatures = [];
+  kinds.forEach(kind => {
+    signatures = signatures.concat(store[trackedRuleKey_(sheet, kind)] || []);
+  });
+
+  if (signatures.length === 0) {
+    return { remaining: rules, removed: 0 };
+  }
+
+  let remaining = rules.filter(rule => signatures.indexOf(conditionalRuleSignature_(rule)) === -1);
+
+  if (remaining.length === rules.length) {
+    // Sheets can normalise a rule's ranges, so an exact signature may no longer match.
+    // Fall back to the condition + colour part of the signature, which still only
+    // matches rules shaped like the ones this add-on writes.
+    const prefixes = signatures.map(signature => signature.split('|').slice(0, 2).join('|'));
+    remaining = rules.filter(rule => {
+      const prefix = conditionalRuleSignature_(rule).split('|').slice(0, 2).join('|');
+      return prefixes.indexOf(prefix) === -1;
+    });
+  }
+
+  return { remaining: remaining, removed: rules.length - remaining.length };
+}
+
+function forgetTrackedRules_(sheet, kinds) {
+  const store = getTrackedRuleStore_();
+  kinds.forEach(kind => {
+    delete store[trackedRuleKey_(sheet, kind)];
+  });
+  saveTrackedRuleStore_(store);
+}
+
+/**
+ * Removes every conditional format rule ValidateViz added to a sheet
+ * (both the rule map and the broken-rule highlighting)
+ */
+function clearVisualRuleMap(sheetName = null) {
+  try {
+    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = sheetName ? spreadsheet.getSheetByName(sheetName) : spreadsheet.getActiveSheet();
+
+    if (!sheet) {
+      throw new Error('Sheet not found: ' + sheetName);
+    }
+
+    const result = removeTrackedRules_(sheet, VALIDATEVIZ_RULE_KINDS, sheet.getConditionalFormatRules());
+
+    if (result.removed > 0) {
+      sheet.setConditionalFormatRules(result.remaining);
+    }
+
+    forgetTrackedRules_(sheet, VALIDATEVIZ_RULE_KINDS);
+
+    return {
+      success: true,
+      sheetName: sheet.getName(),
+      rulesRemoved: result.removed
+    };
+
+  } catch (error) {
+    console.error('Error clearing visual rule map:', error);
+    return {
+      success: false,
+      error: error.message
+    };
+  }
+}
+
 /**
  * Creates a visual rule map by applying conditional formatting
  */
@@ -405,19 +667,12 @@ function createVisualRuleMap(sheetName = null) {
     if (!analysis.success) {
       throw new Error(analysis.error);
     }
-    
-    // Clear existing conditional formatting
-    const rules = sheet.getConditionalFormatRules();
-    const filteredRules = rules.filter(rule => {
-      // Keep existing non-validation related rules
-      return true; // For now, keep all existing rules
-    });
-    
-    // Create new conditional formatting rules for validation
-    const newRules = [];
+
+    // Drop any rules a previous run of this feature added, so re-running does not stack them
+    const existingRules = removeTrackedRules_(sheet, ['map'], sheet.getConditionalFormatRules()).remaining;
+
+    // Group validated cells by criteria type
     const ruleGroups = {};
-    
-    // Group rules by criteria type
     analysis.validationRules.forEach(rule => {
       const type = rule.criteriaType;
       if (!ruleGroups[type]) {
@@ -425,38 +680,41 @@ function createVisualRuleMap(sheetName = null) {
       }
       ruleGroups[type].push(rule);
     });
-    
-    // Create conditional formatting for each rule type
+
+    // One conditional format rule per criteria type, covering every cell of that type
+    const newRules = [];
     Object.keys(ruleGroups).forEach(type => {
-      const rules = ruleGroups[type];
-      const color = getValidationColor({ toString: () => type });
-      
-      rules.forEach(rule => {
-        try {
-          const range = sheet.getRange(rule.row, rule.col);
-          const conditionalRule = SpreadsheetApp.newConditionalFormatRule()
-            .whenFormulaSatisfied(`=NOT(ISBLANK(${rule.address}))`)
-            .setBackground(color)
-            .setRanges([range])
-            .build();
-          
-          newRules.push(conditionalRule);
-        } catch (ruleError) {
-          console.warn('Error creating conditional format rule:', ruleError);
+      try {
+        const color = getValidationColor({ toString: () => type });
+        const ranges = coalesceCellsToRanges_(sheet, ruleGroups[type]);
+        if (ranges.length === 0) {
+          return;
         }
-      });
+
+        newRules.push(
+          SpreadsheetApp.newConditionalFormatRule()
+            .whenCellNotEmpty()
+            .setBackground(color)
+            .setRanges(ranges)
+            .build()
+        );
+      } catch (ruleError) {
+        console.warn('Error creating conditional format rule:', ruleError);
+      }
     });
-    
-    // Apply the new rules
-    sheet.setConditionalFormatRules([...filteredRules, ...newRules]);
-    
+
+    // Apply the new rules and remember them so "Clear Highlighting" can take them back out
+    sheet.setConditionalFormatRules([...existingRules, ...newRules]);
+    trackRules_(sheet, 'map', newRules);
+
     return {
       success: true,
       rulesCreated: newRules.length,
+      cellsHighlighted: analysis.validationRules.length,
       ruleTypes: Object.keys(ruleGroups),
       analysis: analysis
     };
-    
+
   } catch (error) {
     console.error('Error creating visual rule map:', error);
     return {
@@ -467,19 +725,74 @@ function createVisualRuleMap(sheetName = null) {
 }
 
 /**
- * Creates an audit report sheet with all validation rules
+ * Analyzes every sheet in the workbook and merges the results into one analysis object.
+ * Previously generated audit sheets are skipped so reports do not audit themselves.
  */
-function createValidationAuditSheet(sheetName = null) {
+function analyzeWorkbookValidation() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  const merged = {
+    success: true,
+    sheetName: 'All Sheets',
+    allSheets: true,
+    sheetsAudited: [],
+    totalCells: 0,
+    cellsWithValidation: 0,
+    validationRules: [],
+    ruleTypes: {},
+    brokenRules: [],
+    timestamp: new Date().toISOString()
+  };
+
+  spreadsheet.getSheets().forEach(sheet => {
+    const name = sheet.getName();
+    if (name.indexOf('Validation Audit - ') === 0) {
+      return;
+    }
+
+    const analysis = analyzeSheetValidation(name);
+    if (!analysis.success) {
+      console.warn(`Skipping sheet "${name}": ${analysis.error}`);
+      return;
+    }
+
+    merged.sheetsAudited.push(name);
+    merged.totalCells += analysis.totalCells;
+    merged.cellsWithValidation += analysis.cellsWithValidation;
+
+    analysis.validationRules.forEach(rule => {
+      rule.sheetName = name;
+      merged.validationRules.push(rule);
+    });
+    analysis.brokenRules.forEach(brokenRule => {
+      brokenRule.sheetName = name;
+      merged.brokenRules.push(brokenRule);
+    });
+    Object.keys(analysis.ruleTypes).forEach(type => {
+      merged.ruleTypes[type] = (merged.ruleTypes[type] || 0) + analysis.ruleTypes[type];
+    });
+  });
+
+  merged.sheetName = `All Sheets (${merged.sheetsAudited.length})`;
+  return merged;
+}
+
+/**
+ * Creates an audit report sheet with all validation rules.
+ * Pass allSheets = true to audit every sheet in the workbook instead of a single sheet.
+ */
+function createValidationAuditSheet(sheetName = null, allSheets = false) {
   try {
-    const analysis = analyzeSheetValidation(sheetName);
+    const analysis = allSheets ? analyzeWorkbookValidation() : analyzeSheetValidation(sheetName);
     if (!analysis.success) {
       throw new Error(analysis.error);
     }
-    
+
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-    
+
     // Delete existing audit sheet if it exists
-    const auditSheetName = `Validation Audit - ${analysis.sheetName}`;
+    const auditSheetName = allSheets ?
+      'Validation Audit - All Sheets' :
+      `Validation Audit - ${analysis.sheetName}`;
     try {
       const existingSheet = spreadsheet.getSheetByName(auditSheetName);
       if (existingSheet) {
@@ -492,12 +805,12 @@ function createValidationAuditSheet(sheetName = null) {
     // Create new audit sheet
     const auditSheet = spreadsheet.insertSheet(auditSheetName);
     
-    // Set up headers
-    const headers = [
+    // Set up headers ("Sheet" is only meaningful when auditing the whole workbook)
+    const headers = (allSheets ? ['Sheet'] : []).concat([
       'Cell', 'Row', 'Col', 'Rule Type', 'Criteria', 'Current Value',
       'Valid', 'Help Text', 'Allow Invalid', 'Color Code'
-    ];
-    
+    ]);
+
     // Apply header formatting
     const headerRange = auditSheet.getRange(1, 1, 1, headers.length);
     headerRange.setValues([headers]);
@@ -526,34 +839,42 @@ function createValidationAuditSheet(sheetName = null) {
     // Add data rows
     if (analysis.validationRules.length > 0) {
       const startRow = 7;
-      const data = analysis.validationRules.map(rule => [
-        rule.address,
-        rule.row,
-        rule.col,
-        rule.criteriaType,
-        rule.criteriaDisplay,
-        rule.currentValue,
-        rule.isValid ? 'YES' : 'NO',
-        rule.helpText,
-        rule.allowInvalid ? 'YES' : 'NO',
-        rule.color
-      ]);
-      
+      const validColumn = allSheets ? 7 : 6;
+      const colorColumn = headers.length - 1;
+
+      const data = analysis.validationRules.map(rule =>
+        (allSheets ? [rule.sheetName || ''] : []).concat([
+          rule.address,
+          rule.row,
+          rule.col,
+          rule.criteriaType,
+          rule.criteriaDisplay,
+          rule.currentValue,
+          rule.isValid ? 'YES' : 'NO',
+          rule.helpText,
+          rule.allowInvalid ? 'YES' : 'NO',
+          rule.color
+        ]));
+
       const dataRange = auditSheet.getRange(startRow, 1, data.length, headers.length);
       dataRange.setValues(data);
-      
-      // Apply color coding
+
+      // Apply color coding in a single batched write instead of one call per row
+      const backgrounds = data.map(row => {
+        const color = row[colorColumn];
+        return headers.map(() => color);
+      });
+      dataRange.setBackgrounds(backgrounds);
+
+      // Outline broken rules (only the offending rows, not every row)
       data.forEach((row, index) => {
-        const rowRange = auditSheet.getRange(startRow + index, 1, 1, headers.length);
-        rowRange.setBackground(row[9]); // Color from last column
-        
-        // Highlight broken rules
-        if (row[6] === 'NO') {
-          rowRange.setBorder(true, true, true, true, true, true, '#d93025', SpreadsheetApp.BorderStyle.SOLID_THICK);
+        if (row[validColumn] === 'NO') {
+          auditSheet.getRange(startRow + index, 1, 1, headers.length)
+            .setBorder(true, true, true, true, true, true, '#d93025', SpreadsheetApp.BorderStyle.SOLID_THICK);
         }
       });
     }
-    
+
     // Auto-resize columns
     auditSheet.autoResizeColumns(1, headers.length);
     
@@ -588,19 +909,23 @@ function getRangeValidationDetails(rangeNotation) {
     const numCols = range.getNumColumns();
     const startRow = range.getRow();
     const startCol = range.getColumn();
-    
+
+    // Batch-read the selection: two API calls regardless of how many cells are selected
+    const validations = range.getDataValidations();
+    const values = range.getValues();
+
     for (let row = 0; row < numRows; row++) {
       for (let col = 0; col < numCols; col++) {
-        const cell = sheet.getRange(startRow + row, startCol + col);
-        const validation = cell.getDataValidation();
-        
+        const validation = validations[row][col];
+
         if (validation) {
-          const ruleInfo = analyzeValidationRule(validation, cell, startRow + row, startCol + col);
+          const ruleInfo = analyzeValidationRule(
+            validation, values[row][col], startRow + row, startCol + col);
           details.push(ruleInfo);
         }
       }
     }
-    
+
     return {
       success: true,
       range: rangeNotation,
@@ -618,6 +943,13 @@ function getRangeValidationDetails(rangeNotation) {
 }
 
 /**
+ * Gets validation details for the currently selected range
+ */
+function getActiveRangeValidationDetails() {
+  return getRangeValidationDetails(SpreadsheetApp.getActiveRange().getA1Notation());
+}
+
+/**
  * Finds and highlights cells that violate their validation rules
  */
 function findAndHighlightBrokenRules(sheetName = null) {
@@ -627,33 +959,53 @@ function findAndHighlightBrokenRules(sheetName = null) {
       throw new Error(analysis.error);
     }
     
-    const sheet = sheetName ? 
-      SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName) : 
+    const sheet = sheetName ?
+      SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName) :
       SpreadsheetApp.getActiveSheet();
-    
-    // Clear existing broken rule highlighting
-    // This is a simplified approach - in practice you'd want to be more selective
-    
-    // Highlight broken rules
-    const brokenRanges = [];
-    analysis.brokenRules.forEach(brokenRule => {
+
+    // Highlight broken rules (unless disabled in settings).
+    // Conditional formatting is used rather than setBackground/setBorder so the user's own
+    // cell formatting survives and "Clear Highlighting" can take the highlighting back off.
+    const highlightEnabled = getUserSettings().highlightBrokenRules !== false;
+
+    // Always clear the previous run's highlighting first
+    const existingRules = removeTrackedRules_(sheet, ['broken'], sheet.getConditionalFormatRules()).remaining;
+    let highlightedRanges = 0;
+    const newRules = [];
+
+    if (highlightEnabled && analysis.brokenRules.length > 0) {
       try {
-        const range = sheet.getRange(brokenRule.row, brokenRule.col);
-        range.setBackground('#ffcdd2'); // Light red background
-        range.setBorder(true, true, true, true, true, true, '#d32f2f', SpreadsheetApp.BorderStyle.SOLID_THICK);
-        brokenRanges.push(range);
+        const ranges = coalesceCellsToRanges_(sheet, analysis.brokenRules);
+        highlightedRanges = ranges.length;
+
+        if (ranges.length > 0) {
+          newRules.push(
+            SpreadsheetApp.newConditionalFormatRule()
+              .whenCellNotEmpty()
+              .setBackground('#ffcdd2')
+              .setFontColor('#d32f2f')
+              .setBold(true)
+              .setRanges(ranges)
+              .build()
+          );
+        }
       } catch (rangeError) {
-        console.warn('Error highlighting broken rule:', rangeError);
+        console.warn('Error highlighting broken rules:', rangeError);
       }
-    });
-    
+    }
+
+    sheet.setConditionalFormatRules([...existingRules, ...newRules]);
+    trackRules_(sheet, 'broken', newRules);
+
     return {
       success: true,
       brokenRulesFound: analysis.brokenRules.length,
       brokenRules: analysis.brokenRules,
-      highlightedRanges: brokenRanges.length
+      highlightedCells: highlightEnabled ? analysis.brokenRules.length : 0,
+      highlightedRanges: highlightedRanges,
+      highlightingEnabled: highlightEnabled
     };
-    
+
   } catch (error) {
     console.error('Error finding broken rules:', error);
     return {
@@ -795,9 +1147,10 @@ function generateRuleMap() {
       SpreadsheetApp.getUi().alert(
         'Rule Map Generated',
         `Visual rule map created successfully!\n\n` +
-        `Rules highlighted: ${result.rulesCreated}\n` +
+        `Cells highlighted: ${result.cellsHighlighted}\n` +
+        `Formatting rules used: ${result.rulesCreated}\n` +
         `Rule types: ${result.ruleTypes.join(', ')}\n\n` +
-        `Cells are now color-coded by validation type.`,
+        `Cells are now color-coded by validation type. Use "Clear Highlighting" in the sidebar to remove it.`,
         SpreadsheetApp.getUi().ButtonSet.OK
       );
     } else {
@@ -836,8 +1189,8 @@ function findBrokenRules() {
         'Broken Rules Check',
         `Broken rules check completed!\n\n` +
         `Broken rules found: ${result.brokenRulesFound}\n` +
-        `Cells highlighted: ${result.highlightedRanges}\n\n` +
-        `Broken rules are highlighted with red borders.`,
+        `Cells highlighted: ${result.highlightedCells}\n\n` +
+        `Broken rules are highlighted in red. Use "Clear Highlighting" in the sidebar to remove it.`,
         SpreadsheetApp.getUi().ButtonSet.OK
       );
     } else {
@@ -929,4 +1282,16 @@ function getVersion() {
     name: 'ValidateViz',
     author: 'Isreal Oyarinde'
   };
+}
+
+/**
+ * Runs once, the moment the add-on is installed.
+ *
+ * Without this the menu only appears the next time the file is opened, so a
+ * new user installs the add-on, looks at an unchanged spreadsheet, and
+ * reasonably concludes it is broken. onOpen builds the same menu, so this
+ * simply runs it now.
+ */
+function onInstall(e) {
+  onOpen(e);
 }
