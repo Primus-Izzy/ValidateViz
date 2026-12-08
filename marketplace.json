@@ -1,0 +1,68 @@
+{
+  "name": "ValidateViz",
+  "tagline": "See, audit and fix the data validation rules in your Google Sheets",
+  "shortDescription": "Map every data validation rule by type, find cells whose data breaks its rule, and create an audit report of all rules and invalid data in Google Sheets.",
+  "description": "ValidateViz shows you where data validation is used in a spreadsheet, what each rule allows and which cells break their rules. It is made for anyone who maintains shared sheets with dropdowns, number or date limits and other validation rules.\n\nAnalyze a sheet or a selection to get a plain-language list of every distinct rule with the ranges it covers, its help text, whether invalid data is rejected or only warned about, and how many cells currently hold invalid data. Every rule type is checked: dropdowns from a list or a range, number and date rules (including relative dates such as after today), text rules, email, URL and checkboxes. Custom-formula rules cannot be evaluated by a script and are reported as not checked.\n\nThe visual rule map colors validated cells by rule type, highlights invalid data in red and can add a note describing each cell's rule. It uses conditional formatting, so your own formatting is never changed, and one click removes everything it added.\n\nThe audit creates a report sheet with a summary, one row per rule and the list of cells with invalid data, for one sheet or for the whole spreadsheet. Colors, map defaults and the scan size can be changed in Settings. Everything runs inside your Google account.",
+  "category": "Utilities",
+  "features": [
+    "Plain-language list of every data validation rule with its ranges and help text",
+    "Checks dropdown, number, date, text, email, URL and checkbox rules against current values",
+    "Visual rule map that colors validated cells by type and highlights invalid data",
+    "Optional notes that describe each validated cell's rule",
+    "One-click removal of everything the map added; your own formatting is never changed",
+    "Audit report sheet for one sheet or the whole spreadsheet",
+    "Broken-rule finder that lists and highlights cells with invalid data",
+    "Customizable colors, map defaults and scan size (100 to 200,000 cells per sheet)",
+    "Audit reports never replace a sheet you created; only ValidateViz's own earlier report is replaced"
+  ],
+  "howToUse": [
+    "Open Extensions > ValidateViz > Open Validation Visualizer.",
+    "Pick a sheet and click Analyze Selected Sheet to list its rules and invalid data.",
+    "Select cells and click Analyze Selected Range to see the rules they use.",
+    "On the Visualize tab, click Generate Visual Map; click Clear Highlighting to remove it.",
+    "On the Audit tab, click Run Full Audit to create the audit report sheet, or Find Broken Rules Only.",
+    "Use Settings to change colors, map defaults and how many cells are scanned."
+  ],
+  "scopes": [
+    {
+      "scope": "https://www.googleapis.com/auth/script.container.ui",
+      "why": "Shows the ValidateViz menu, sidebar and Settings dialog inside Google Sheets."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/spreadsheets.currentonly",
+      "why": "Reads the validation rules and values of the spreadsheet the add-on is used in, adds the rule map and the audit report sheet there, and stores the settings in that spreadsheet. No other files are accessed."
+    }
+  ],
+  "dataUse": [
+    "ValidateViz reads the data validation rules and cell values of the spreadsheet where you use it.",
+    "It writes only what you ask for in that spreadsheet: conditional formatting and notes for the rule map, and the audit report sheet.",
+    "Settings and the information needed to remove the rule map are stored in the spreadsheet's document properties.",
+    "No data leaves Google. The add-on makes no external network calls and collects no analytics."
+  ],
+  "externalServices": [],
+  "keywords": [
+    "data validation",
+    "dropdown",
+    "validation rules",
+    "audit",
+    "invalid data",
+    "data quality",
+    "rule map",
+    "conditional formatting",
+    "spreadsheet audit",
+    "google sheets"
+  ],
+  "screenshot": {
+    "open": "openValidationVisualizer",
+    "setup": [
+      {
+        "eval": "(function () {\n  var ss = SpreadsheetApp.getActive();\n  var sheet = ss.insertSheet('Orders (example data)');\n  sheet.getRange(1, 1, 7, 4).setValues([['Order (example)', 'Status', 'Quantity', 'Contact'], ['A-1001', 'Shipped', 5, 'ana@example.com'], ['A-1002', 'Pending', 12, 'ben@example.com'], ['A-1003', 'Lost', 3, 'carla@example.com'], ['A-1004', 'Shipped', 40, 'not an email'], ['A-1005', 'pending', 7, 'dev@example.com'], ['A-1006', 'Shipped', 9, 'eli@example.com']]);\n  sheet.getRange(1, 1, 1, 4).setFontWeight('bold');\n  var dv = function () { return SpreadsheetApp.newDataValidation(); };\n  sheet.getRange('B2:B7').setDataValidation(dv().requireValueInList(['Shipped', 'Pending', 'Cancelled']).setHelpText('Pick a status').build());\n  sheet.getRange('C2:C7').setDataValidation(dv().requireNumberBetween(1, 20).build());\n  sheet.getRange('D2:D7').setDataValidation(dv().requireTextIsEmail().build());\n  sheet.activate();\n})()"
+      }
+    ],
+    "clicks": [
+      "text=Analyze Selected Sheet"
+    ],
+    "scrollTo": "#resultsSection",
+    "sheet": "Orders (example data)"
+  }
+}

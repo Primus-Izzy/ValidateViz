@@ -1,66 +1,119 @@
 # ValidateViz
 
-**Author:** [Isreal Oyarinde](https://github.com/Primus-Izzy)
+See, audit and troubleshoot the data validation rules in your Google Sheets.
 
-## 1. Summary
+**Author:** [Isreal Oyarinde](https://github.com/Primus-Izzy) ·
+Repository: https://github.com/Primus-Izzy/ValidateViz ·
+Website: https://primus-izzy.github.io/ValidateViz/
 
-ValidateViz is a Google Sheets add-on designed to help users understand, audit, and manage data validation rules within their spreadsheets. It provides a visual representation of all applied data validation rules, making it easy to identify where rules are active, what criteria they enforce, and how they interact. This tool is essential for maintaining data integrity in complex spreadsheets and for troubleshooting validation issues.
+## Features
 
-## 2. Core Features
+- **Analysis** of a sheet or of the selected cells: cells in use, cells with validation, coverage,
+  cells with invalid data, and every distinct rule with the ranges it covers, its criteria in plain
+  words, its help text and whether invalid data is rejected or only warned about.
+- **Checks every rule type** against the current cell values: dropdowns from a list or a range,
+  number rules, date rules (fixed and relative dates such as "after today"), text contains / does
+  not contain / is exactly, valid email, valid URL and checkboxes (including custom checked and
+  unchecked values). Text comparisons ignore upper and lower case, like Sheets. Custom-formula rules
+  cannot be evaluated by a script, so their cells are reported as "not checked".
+- **Visual rule map**: colors the cells that have validation by rule type (dropdowns, numbers,
+  dates, text/email/URL, checkboxes, custom formulas), highlights invalid data in red and can add a
+  note to each validated cell describing its rule. The map is made with conditional formatting, so
+  your own cell colors are never changed; generating it again replaces the old map and
+  **Clear Highlighting** removes everything it added (your own notes are kept).
+- **Broken-rule finder**: lists the cells whose data breaks their rule and highlights them in red.
+- **Audit report**: a sheet named "Validation Audit - ..." with a summary, one row per rule (sheet,
+  ranges, type, criteria, invalid-data behavior, help text, cell counts) and every cell with
+  invalid data, for the selected sheet or for all sheets. Running the audit again replaces only a
+  report ValidateViz wrote earlier; a sheet of yours that happens to have the same name is never
+  touched (the new report gets a numbered name).
+- **Settings**: the default map options, the color of each rule type and how many cells to scan
+  per sheet (100 to 200,000, default 50,000; results say when a sheet was only partly scanned).
 
-*   **Visual Rule Map:**
-    *   Generate a visual map of your sheet highlighting cells or ranges with data validation rules.
-    *   Use color-coding or icons to indicate different types of validation (e.g., dropdown, number, date).
-*   **Rule Details Panel:**
-    *   Select a cell or range to view detailed information about the applied data validation rule (criteria, help text, rejection settings).
-*   **Rule Audit & Report:**
-    *   Scan the entire spreadsheet to list all data validation rules, their applied ranges, and criteria in a summary report.
-    *   Identify potentially conflicting or redundant rules.
-*   **Broken Rule Finder:**
-    *   Identify cells that currently violate their applied data validation rules.
+## Install
 
-## 3. Technical Stack
+**Google Workspace Marketplace:** coming soon.
 
-*   **Backend:** Google Apps Script, leveraging `SpreadsheetApp.getDataValidation()` to retrieve rule information.
-*   **Frontend:** A sidebar built with HTML Service for displaying the visual rule map, rule details, and audit reports.
-*   **Data Storage:** The add-on does not store any user data. It analyzes the active spreadsheet.
+### Try it from source
 
-## 4. Implementation Roadmap
+**a) Without any tools**
 
-### Phase 1: Basic Rule Visualization (MVP)
-*   Implement the core functionality of visually highlighting cells with data validation rules.
-*   Create a simple sidebar UI to show basic rule details for selected cells.
+1. Create a Google Sheets spreadsheet and open **Extensions > Apps Script**.
+2. In **Project Settings**, tick **Show "appsscript.json" manifest file in editor**.
+3. For each file in [`src/`](src/), create a file with the same name in the editor and paste its
+   contents: `Code.gs` (script file), `Sidebar.html`, `Styles.html`, `Settings.html` (HTML files)
+   and replace `appsscript.json` (its time zone is `Etc/UTC`; dates in reports use your spreadsheet's
+   own time zone).
+4. Save, reload the spreadsheet and open **Extensions > ValidateViz** (the first run asks you to
+   authorize the add-on).
 
-### Phase 2: Rule Details Panel & Audit
-*   Develop a detailed panel to display all properties of a data validation rule.
-*   Implement a feature to audit all rules in the spreadsheet and generate a summary report.
+**b) With [clasp](https://github.com/google/clasp)** (turn on the Apps Script API at
+https://script.google.com/home/usersettings first)
 
-### Phase 3: Broken Rule Finder
-*   Add the ability to identify and highlight cells that violate their validation rules.
+```bash
+npm install
+npm run deploy -- login
+npm run deploy -- setup
+npm run deploy -- push
+```
 
-### Phase 4: Rule Management Integration
-*   Explore integration with RuleGuard (Data Validation & Rules Manager) to allow direct editing or creation of rules from ValidateViz.
+Then, in the Apps Script editor (`npm run deploy -- open`), choose **Deploy > Test deployments >
+Install** and open the test spreadsheet.
 
-## 5. Market and Competition
+## Usage
 
-*   **Target Audience:** Google Sheets power users, data managers, and anyone who uses data validation extensively.
-*   **Key Competitors:** Google Sheets has built-in data validation features, but lacks a comprehensive visualization or auditing tool. Some third-party add-ons might offer limited aspects.
-*   **Competitive Advantage:**
-    *   **Clarity:** Provides a clear visual overview of complex data validation setups.
-    *   **Troubleshooting:** Helps in quickly identifying and resolving data validation issues.
-    *   **Integration:** Seamlessly integrated with Google Sheets.
+1. Open **Extensions > ValidateViz > Open Validation Visualizer**.
+2. Choose a sheet under **Sheet Selection** (the active sheet is preselected) and click
+   **Analyze Selected Sheet**. The results list each rule with its ranges and the number of cells
+   with invalid data.
+3. To inspect particular cells, select them in the sheet and click **Analyze Selected Range**; the
+   **Visualize** tab shows their rules and invalid cells.
+4. On the **Visualize** tab, choose the options and click **Generate Visual Map**. Click
+   **Clear Highlighting** to remove the map.
+5. On the **Audit** tab, choose the scope and click **Run Full Audit** to create the audit report
+   sheet, or **Find Broken Rules Only** to list and highlight invalid data.
+6. **Settings** (in the sidebar or the menu) sets the map defaults, colors and scan limit.
 
-## 6. Go-To-Market Strategy
+The same actions are in the **Extensions > ValidateViz** menu for the active sheet: Generate Rule
+Map, Clear Rule Map, Audit All Rules, Find Broken Rules and Rule Details (for the selected cells).
 
-*   **Positioning:** "See your data validation rules, understand your data integrity."
-*   **Distribution:** Publish on the Google Workspace Marketplace.
-*   **Content:** Create tutorials on best practices for data validation and how ValidateViz can improve data quality.
+## Permissions
 
-## 7. Technical Feasibility and Quotas
+| Scope | Why |
+|---|---|
+| `https://www.googleapis.com/auth/spreadsheets.currentonly` | Read the validation rules and values of the spreadsheet the add-on is used in, add the map's conditional formatting and notes, create the audit report sheet, and store the settings in that spreadsheet. No other files are accessed. |
+| `https://www.googleapis.com/auth/script.container.ui` | Show the ValidateViz menu, sidebar and dialogs inside Google Sheets. |
 
-*   The application is technically feasible using Google Apps Script.
-*   **Quotas to consider:**
-    *   **Script runtime:** Analyzing very large spreadsheets with many validation rules could be slow.
-*   **Important Considerations:**
-    *   The add-on will need to accurately interpret and display all types of data validation rules.
-    *   The user interface should be designed to be as clear and intuitive as possible.
+## Privacy
+
+ValidateViz runs entirely inside your Google account and makes no external network calls. It reads
+the spreadsheet it is used in and writes only what you ask for (the rule map's conditional
+formatting and notes, the audit report sheet). Settings and the bookkeeping needed to remove the
+rule map are stored in the spreadsheet's document properties. No data leaves Google.
+
+## Development
+
+```bash
+npm install
+npm test          # static checks, runtime smoke tests and unit tests (node:test)
+npm run test:ui   # renders the sidebar and dialogs in headless Chromium (needs: npx playwright install chromium)
+npm run check     # readable static-check report
+```
+
+- `src/`: the add-on (Apps Script server code, HTML for the sidebar and Settings dialog, manifest)
+- `test/`: unit tests (`validateviz.test.mjs`) plus the shared static and smoke tests
+- `test-ui/`: browser tests of the sidebar and the Settings dialog (`ui.test.mjs`, `validateviz-flows.test.mjs`)
+- `tools/`: mock Apps Script runtime, static checker, browser harness and the clasp deploy helper
+- `specs/`: the original design documents
+
+See [TESTING.md](TESTING.md) for the test report and [CHANGELOG.md](CHANGELOG.md) for changes.
+
+## Contributing
+
+Issues and pull requests are welcome on
+[GitHub](https://github.com/Primus-Izzy/ValidateViz/issues). Please run `npm test` and
+`npm run test:ui` before opening a pull request.
+
+## License
+
+[MIT](LICENSE)

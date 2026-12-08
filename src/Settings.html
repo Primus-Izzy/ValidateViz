@@ -3,295 +3,164 @@
 <head>
     <base target="_top">
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ValidateViz Settings</title>
-
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            font-size: 14px;
-            line-height: 1.5;
-            color: #202124;
-            background-color: #fafafa;
-            overflow-x: hidden;
-        }
-
-        .header {
-            background: linear-gradient(135deg, #673ab7 0%, #9c27b0 100%);
-            color: white;
-            padding: 16px;
-            border-bottom: 1px solid #e0e0e0;
-        }
-
-        .header h1 {
-            font-size: 18px;
-            font-weight: 500;
-            margin: 0;
-        }
-
-        .header p {
-            font-size: 12px;
-            opacity: 0.9;
-            margin: 4px 0 0 0;
-        }
-
-        .container {
-            padding: 16px;
-            max-width: 100%;
-        }
-
-        .section {
-            background: white;
-            border: 1px solid #e0e0e0;
-            border-radius: 8px;
-            margin-bottom: 16px;
-            overflow: hidden;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-        }
-
-        .section-header {
-            background: #f8f9fa;
-            padding: 12px 16px;
-            border-bottom: 1px solid #e0e0e0;
-            font-weight: 500;
-        }
-
-        .section-content {
-            padding: 16px;
-        }
-
-        .form-group {
-            margin-bottom: 16px;
-        }
-
-        .form-group:last-child {
-            margin-bottom: 0;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 6px;
-            font-weight: 500;
-            color: #3c4043;
-        }
-
-        input[type="number"] {
-            width: 100%;
-            padding: 8px 12px;
-            border: 1px solid #dadce0;
-            border-radius: 4px;
-            font-size: 14px;
-            font-family: inherit;
-            background: white;
-            transition: border-color 0.2s;
-        }
-
-        input[type="number"]:focus {
-            outline: none;
-            border-color: #1a73e8;
-            box-shadow: 0 0 0 1px #1a73e8;
-        }
-
-        .checkbox-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .checkbox-row input[type="checkbox"] {
-            width: auto;
-            margin: 0;
-        }
-
-        .checkbox-row label {
-            margin: 0;
-            cursor: pointer;
-            font-weight: 400;
-        }
-
-        .hint {
-            font-size: 12px;
-            color: #5f6368;
-            margin-top: 4px;
-        }
-
-        .button {
-            background: #1a73e8;
-            color: white;
-            border: none;
-            padding: 8px 16px;
-            border-radius: 4px;
-            font-size: 14px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: background-color 0.2s;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 36px;
-        }
-
-        .button:hover {
-            background: #1765cc;
-        }
-
-        .button:disabled {
-            background: #dadce0;
-            color: #80868b;
-            cursor: not-allowed;
-        }
-
-        .button-secondary {
-            background: #f1f3f4;
-            color: #3c4043;
-        }
-
-        .button-secondary:hover {
-            background: #e8eaed;
-        }
-
-        .button-row {
-            display: flex;
-            gap: 8px;
-            justify-content: flex-end;
-        }
-
-        .alert {
-            padding: 10px 12px;
-            border-radius: 4px;
-            margin-bottom: 16px;
-            font-size: 13px;
-        }
-
-        .alert-success {
-            background-color: #e8f5e8;
-            color: #137333;
-            border: 1px solid #c4e7c4;
-        }
-
-        .alert-error {
-            background-color: #fce8e6;
-            color: #d93025;
-            border: 1px solid #f8bbb6;
-        }
-
-        .loading {
-            text-align: center;
-            padding: 24px;
-            color: #5f6368;
-        }
-    </style>
+    <?!= include('Styles'); ?>
 </head>
-<body>
-    <div class="header">
-        <h1>ValidateViz Settings</h1>
-        <p>Options that control validation analysis</p>
-    </div>
-
+<body class="dialog">
     <div class="container">
-        <div id="settings-alert"></div>
+        <div id="alerts" role="status" aria-live="polite"></div>
 
-        <div id="settings-loading" class="loading">Loading settings...</div>
+        <div id="loading" class="empty-state">
+            <div class="spinner"></div>
+            <div>Loading settings...</div>
+        </div>
 
-        <div id="settings-form" style="display: none;">
+        <form id="settingsForm" class="hidden">
             <div class="section">
-                <div class="section-header">Analysis</div>
+                <div class="section-header">
+                    <span>🗺️ Visual map defaults</span>
+                </div>
+                <div class="section-content">
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="colorByType">
+                        <label for="colorByType">Color-code by validation type</label>
+                    </div>
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="highlightBrokenRules">
+                        <label for="highlightBrokenRules">Highlight invalid data in red</label>
+                    </div>
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="showRuleTooltips">
+                        <label for="showRuleTooltips">Add a note describing each cell's rule</label>
+                    </div>
+                    <div class="help-text">Used by Extensions &gt; ValidateViz &gt; Generate Rule Map and as the starting options in the sidebar.</div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-header">
+                    <span>🎨 Colors</span>
+                    <button type="button" class="button secondary" onclick="resetColors()">Reset colors</button>
+                </div>
+                <div class="section-content" id="colorInputs"></div>
+            </div>
+
+            <div class="section">
+                <div class="section-header">
+                    <span>⚡ Performance</span>
+                </div>
                 <div class="section-content">
                     <div class="form-group">
-                        <label for="max-cells">Max cells to analyze</label>
-                        <input type="number" id="max-cells" min="100" max="10000" step="100">
-                        <div class="hint">Caps how many cells are scanned per sheet (100&ndash;10,000). Lower values run faster on large sheets.</div>
-                    </div>
-
-                    <div class="form-group">
-                        <div class="checkbox-row">
-                            <input type="checkbox" id="highlight-broken">
-                            <label for="highlight-broken">Highlight broken rules in red when running "Find Broken Rules"</label>
-                        </div>
-                        <div class="hint">When off, broken rules are reported but cells are not recolored.</div>
+                        <label for="maxCellsToAnalyze">Cells to scan per sheet</label>
+                        <input type="number" id="maxCellsToAnalyze" min="100" max="200000" step="100" required>
+                        <div class="help-text">100 to 200,000. Larger sheets are scanned from the top until this many cells; the results say when a sheet was only partly scanned.</div>
                     </div>
                 </div>
             </div>
 
-            <div class="button-row">
-                <button class="button button-secondary" onclick="google.script.host.close()">Close</button>
-                <button class="button" id="save-btn" onclick="saveSettings()">Save Settings</button>
+            <div class="dialog-actions">
+                <button type="button" class="button secondary" onclick="closeDialog()">Close</button>
+                <button type="submit" class="button success">Save settings</button>
             </div>
-        </div>
+        </form>
     </div>
 
     <script>
-        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+        var defaultColors = {};
+
+        document.getElementById('settingsForm').addEventListener('submit', saveSettings);
+        loadSettings();
 
         function loadSettings() {
             google.script.run
-                .withSuccessHandler(function(settings) {
-                    document.getElementById('max-cells').value =
-                        Math.min(10000, Math.max(100, parseInt(settings.maxCellsToAnalyze, 10) || 5000));
-                    document.getElementById('highlight-broken').checked = settings.highlightBrokenRules !== false;
-
-                    document.getElementById('settings-loading').style.display = 'none';
-                    document.getElementById('settings-form').style.display = 'block';
+                .withSuccessHandler(function(data) {
+                    defaultColors = data.defaultColors;
+                    var settings = data.settings;
+                    document.getElementById('colorByType').checked = !!settings.colorByType;
+                    document.getElementById('highlightBrokenRules').checked = !!settings.highlightBrokenRules;
+                    document.getElementById('showRuleTooltips').checked = !!settings.showRuleTooltips;
+                    document.getElementById('maxCellsToAnalyze').value = settings.maxCellsToAnalyze;
+                    document.getElementById('colorInputs').innerHTML = data.categories.map(function(category) {
+                        return '<div class="settings-row">' +
+                            '<label for="color-' + escapeHtml(category.id) + '">' + escapeHtml(category.label) + '</label>' +
+                            '<input type="color" id="color-' + escapeHtml(category.id) + '" data-category="' + escapeHtml(category.id) + '" value="' + escapeHtml(settings.colors[category.id]) + '">' +
+                            '</div>';
+                    }).join('');
+                    document.getElementById('loading').classList.add('hidden');
+                    document.getElementById('settingsForm').classList.remove('hidden');
                 })
                 .withFailureHandler(function(error) {
-                    document.getElementById('settings-loading').style.display = 'none';
-                    showAlert('Failed to load settings: ' + error.toString(), 'error');
+                    document.getElementById('loading').classList.add('hidden');
+                    showAlert('Could not load the settings: ' + errorText(error), 'error');
                 })
-                .getUserSettings();
+                .getSettingsData();
         }
 
-        function saveSettings() {
-            const maxCells = parseInt(document.getElementById('max-cells').value, 10);
+        function resetColors() {
+            document.querySelectorAll('[data-category]').forEach(function(input) {
+                input.value = defaultColors[input.getAttribute('data-category')];
+            });
+            showAlert('Default colors restored. Click "Save settings" to keep them.', 'info');
+        }
 
-            if (!maxCells || maxCells < 100 || maxCells > 10000) {
-                showAlert('Max cells to analyze must be between 100 and 10,000.', 'error');
-                return;
-            }
-
-            const newSettings = {
-                maxCellsToAnalyze: maxCells,
-                highlightBrokenRules: document.getElementById('highlight-broken').checked
+        function saveSettings(event) {
+            event.preventDefault();
+            var colors = {};
+            document.querySelectorAll('[data-category]').forEach(function(input) {
+                colors[input.getAttribute('data-category')] = input.value;
+            });
+            var settings = {
+                colorByType: document.getElementById('colorByType').checked,
+                highlightBrokenRules: document.getElementById('highlightBrokenRules').checked,
+                showRuleTooltips: document.getElementById('showRuleTooltips').checked,
+                maxCellsToAnalyze: Number(document.getElementById('maxCellsToAnalyze').value),
+                colors: colors
             };
-
-            const btn = document.getElementById('save-btn');
-            btn.disabled = true;
-            btn.textContent = 'Saving...';
-
+            setButtonsDisabled(true);
             google.script.run
                 .withSuccessHandler(function(result) {
-                    btn.disabled = false;
-                    btn.textContent = 'Save Settings';
-
-                    if (result.success) {
-                        showAlert('Settings saved.', 'success');
-                    } else {
-                        showAlert('Failed to save settings: ' + result.error, 'error');
+                    setButtonsDisabled(false);
+                    if (!result || !result.success) {
+                        showAlert((result && result.error) || 'The settings could not be saved.', 'error');
+                        return;
                     }
+                    showAlert('Settings saved. Generate the rule map again to apply new colors.', 'success');
                 })
                 .withFailureHandler(function(error) {
-                    btn.disabled = false;
-                    btn.textContent = 'Save Settings';
-                    showAlert('Failed to save settings: ' + error.toString(), 'error');
+                    setButtonsDisabled(false);
+                    showAlert('The settings could not be saved: ' + errorText(error), 'error');
                 })
-                .updateUserSettings(newSettings);
+                .updateUserSettings(settings);
+        }
+
+        function setButtonsDisabled(disabled) {
+            document.querySelectorAll('button').forEach(function(button) {
+                button.disabled = disabled;
+            });
         }
 
         function showAlert(message, type) {
-            const alertContainer = document.getElementById('settings-alert');
-            alertContainer.innerHTML = '<div class="alert alert-' + escapeHtml(type) + '">' + escapeHtml(message) + '</div>';
-
-            setTimeout(function() {
-                alertContainer.innerHTML = '';
-            }, 5000);
+            var container = document.getElementById('alerts');
+            container.innerHTML = '';
+            var alert = document.createElement('div');
+            alert.className = 'alert ' + type;
+            alert.textContent = message;
+            container.appendChild(alert);
         }
 
-        document.addEventListener('DOMContentLoaded', loadSettings);
+        function closeDialog() {
+            google.script.host.close();
+        }
+
+        function escapeHtml(value) {
+            return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function(character) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character];
+            });
+        }
+
+        function errorText(error) {
+            var message = error && error.message ? error.message : String(error || 'Unknown error');
+            return message.replace(/^(Exception|Error|ScriptError):\s*/, '');
+        }
     </script>
 </body>
 </html>
