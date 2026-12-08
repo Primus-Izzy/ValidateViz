@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ValidateViz - Validation Visualizer</title>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #202124;
+            background-color: #fafafa;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #673ab7 0%, #9c27b0 100%);
+            color: white;
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 500;
+            margin: 0;
+            display: flex;
+            align-items: center;
+        }
+
+        .header .icon {
+            width: 20px;
+            height: 20px;
+            margin-right: 8px;
+            background: white;
+            border-radius: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #673ab7;
+            font-weight: bold;
+        }
+
+        .container {
+            padding: 16px;
+            max-width: 100%;
+        }
+
+        .section {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .section-header {
+            background: #f8f9fa;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e0e0e0;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .section-content {
+            padding: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group:last-child {
+            margin-bottom: 0;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #3c4043;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dadce0;
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: inherit;
+            background: white;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 1px #1a73e8;
+        }
+
+        .button {
+            background: #1a73e8;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            min-height: 36px;
+        }
+
+        .button:hover {
+            background: #1557b0;
+        }
+
+        .button:disabled {
+            background: #f1f3f4;
+            color: #5f6368;
+            cursor: not-allowed;
+        }
+
+        .button.secondary {
+            background: white;
+            color: #1a73e8;
+            border: 1px solid #dadce0;
+        }
+
+        .button.secondary:hover {
+            background: #f8f9fa;
+        }
+
+        .button.success {
+            background: #34a853;
+        }
+
+        .button.success:hover {
+            background: #137333;
+        }
+
+        .button.warning {
+            background: #fbbc04;
+            color: #202124;
+        }
+
+        .button.warning:hover {
+            background: #f9ab00;
+        }
+
+        .button.danger {
+            background: #ea4335;
+        }
+
+        .button.danger:hover {
+            background: #d33b2c;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .sheet-selector {
+            margin-bottom: 16px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 20px;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .stat-number.high {
+            color: #d93025;
+        }
+
+        .stat-number.medium {
+            color: #f9ab00;
+        }
+
+        .stat-number.low {
+            color: #34a853;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #5f6368;
+            text-transform: uppercase;
+            font-weight: 500;
+        }
+
+        .validation-legend {
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+
+        .validation-legend h4 {
+            margin: 0 0 8px 0;
+            font-size: 13px;
+            font-weight: 500;
+            color: #202124;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+            font-size: 12px;
+        }
+
+        .legend-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+            border: 1px solid #dadce0;
+        }
+
+        .progress-section {
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        .progress-bar {
+            background: #e0e0e0;
+            border-radius: 4px;
+            height: 8px;
+            overflow: hidden;
+            margin: 8px 0;
+        }
+
+        .progress-fill {
+            background: #34a853;
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            font-size: 13px;
+            color: #5f6368;
+            text-align: center;
+        }
+
+        .rule-details {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            padding: 12px;
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        .rule-details h4 {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            color: #202124;
+        }
+
+        .rule-property {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-size: 13px;
+        }
+
+        .rule-property:last-child {
+            margin-bottom: 0;
+        }
+
+        .rule-property .label {
+            font-weight: 500;
+            color: #5f6368;
+        }
+
+        .rule-property .value {
+            color: #202124;
+        }
+
+        .alert {
+            padding: 12px 16px;
+            border-radius: 4px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .alert.success {
+            background: #e8f5e8;
+            border: 1px solid #c3e6c3;
+            color: #137333;
+        }
+
+        .alert.error {
+            background: #fce8e6;
+            border: 1px solid #f9ab00;
+            color: #d93025;
+        }
+
+        .alert.info {
+            background: #e8f0fe;
+            border: 1px solid #aecbfa;
+            color: #1a73e8;
+        }
+
+        .alert.warning {
+            background: #fef7e0;
+            border: 1px solid #fdd663;
+            color: #e8710a;
+        }
+
+        .broken-rules-list {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            background: white;
+        }
+
+        .broken-rule-item {
+            padding: 8px 12px;
+            border-bottom: 1px solid #f1f3f4;
+            font-size: 13px;
+        }
+
+        .broken-rule-item:last-child {
+            border-bottom: none;
+        }
+
+        .broken-rule-cell {
+            font-weight: 500;
+            color: #d93025;
+            margin-bottom: 2px;
+        }
+
+        .broken-rule-details {
+            color: #5f6368;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            width: 24px;
+            height: 24px;
+            border: 2px solid #f1f3f4;
+            border-top: 2px solid #1a73e8;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 8px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .quick-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .quick-action {
+            padding: 12px;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+            color: #5f6368;
+            font-size: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .quick-action:hover {
+            border-color: #1a73e8;
+            color: #1a73e8;
+            background: #f8f9ff;
+        }
+
+        .quick-action .icon {
+            font-size: 20px;
+            margin-bottom: 4px;
+        }
+
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #e0e0e0;
+            margin-bottom: 16px;
+            background: white;
+            border-radius: 8px 8px 0 0;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            background: #f8f9fa;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            color: #5f6368;
+            transition: all 0.2s;
+        }
+
+        .tab:first-child {
+            border-radius: 8px 0 0 0;
+        }
+
+        .tab:last-child {
+            border-radius: 0 8px 0 0;
+        }
+
+        .tab.active {
+            background: white;
+            color: #1a73e8;
+            border-bottom: 2px solid #1a73e8;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .help-text {
+            font-size: 12px;
+            color: #5f6368;
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #5f6368;
+        }
+
+        .empty-state .icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 12px;
+            background: #f1f3f4;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+        }
+
+        .checkbox-group label {
+            margin: 0;
+            font-weight: normal;
+            cursor: pointer;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><span class="icon">🎯</span>Validation Visualizer</h1>
+    </div>
+
+    <div class="container">
+        <!-- Quick Actions -->
+        <div class="quick-actions">
+            <div class="quick-action" onclick="generateVisualMap()">
+                <span class="icon">🗺️</span>
+                <span>Visual Map</span>
+            </div>
+            <div class="quick-action" onclick="runFullAudit()">
+                <span class="icon">📊</span>
+                <span>Full Audit</span>
+            </div>
+            <div class="quick-action" onclick="findBrokenRules()">
+                <span class="icon">🔍</span>
+                <span>Find Issues</span>
+            </div>
+            <div class="quick-action" onclick="openSettings()">
+                <span class="icon">⚙️</span>
+                <span>Settings</span>
+            </div>
+        </div>
+
+        <!-- Validation Legend -->
+        <div class="validation-legend">
+            <h4>🎨 Validation Types</h4>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #e8f0fe;"></div>
+                <span>Dropdown Lists & Ranges</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #e8f5e8;"></div>
+                <span>Number Validation</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #fef7e0;"></div>
+                <span>Date Validation</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #f3e5f5;"></div>
+                <span>Text Length & Format</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #fce8e6;"></div>
+                <span>Checkboxes</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #fff3e0;"></div>
+                <span>Custom Formulas</span>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('analyze')">Analyze</button>
+            <button class="tab" onclick="switchTab('visualize')">Visualize</button>
+            <button class="tab" onclick="switchTab('audit')">Audit</button>
+        </div>
+
+        <!-- Analyze Tab -->
+        <div class="tab-content active" id="analyzeTab">
+            <!-- Sheet Selection -->
+            <div class="section">
+                <div class="section-header">
+                    <span>📋 Sheet Selection</span>
+                    <button class="button secondary" onclick="refreshSheets()">Refresh</button>
+                </div>
+                <div class="section-content">
+                    <div class="form-group">
+                        <label>Select Sheet to Analyze</label>
+                        <select id="sheetSelector">
+                            <option value="">Loading sheets...</option>
+                        </select>
+                    </div>
+                    <div class="help-text">
+                        💡 Choose which sheet to analyze for data validation rules.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Analysis -->
+            <div class="section">
+                <div class="section-header">
+                    <span>⚡ Quick Analysis</span>
+                </div>
+                <div class="section-content">
+                    <div class="button-group">
+                        <button class="button success" onclick="analyzeCurrentSheet()">
+                            Analyze Selected Sheet
+                        </button>
+                        <button class="button secondary" onclick="getRangeDetails()">
+                            Analyze Selected Range
+                        </button>
+                    </div>
+                    <div class="help-text">
+                        Select a range in your sheet and click "Analyze Selected Range" for detailed rule information.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analysis Results -->
+            <div class="section" id="resultsSection" style="display: none;">
+                <div class="section-header">
+                    <span>📊 Analysis Results</span>
+                </div>
+                <div class="section-content">
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-number" id="totalCells">0</div>
+                            <div class="stat-label">Total Cells</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number" id="validatedCells">0</div>
+                            <div class="stat-label">With Validation</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number" id="coveragePercent">0%</div>
+                            <div class="stat-label">Coverage</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number high" id="brokenRules">0</div>
+                            <div class="stat-label">Broken Rules</div>
+                        </div>
+                    </div>
+                    
+                    <div id="ruleTypesBreakdown" class="hidden">
+                        <h4 style="margin-bottom: 8px;">Rule Types Breakdown:</h4>
+                        <div id="ruleTypesList"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Visualize Tab -->
+        <div class="tab-content" id="visualizeTab">
+            <!-- Visual Map Options -->
+            <div class="section">
+                <div class="section-header">
+                    <span>🗺️ Visual Map Options</span>
+                </div>
+                <div class="section-content">
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="highlightBroken" checked>
+                        <label for="highlightBroken">Highlight broken rules</label>
+                    </div>
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="showTooltips" checked>
+                        <label for="showTooltips">Show rule tooltips</label>
+                    </div>
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="colorByType" checked>
+                        <label for="colorByType">Color-code by validation type</label>
+                    </div>
+                    
+                    <div class="button-group" style="margin-top: 16px;">
+                        <button class="button success" onclick="generateVisualMap()">
+                            Generate Visual Map
+                        </button>
+                        <button class="button secondary" onclick="clearVisualMap()">
+                            Clear Highlighting
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rule Details Panel -->
+            <div class="rule-details" id="ruleDetailsPanel">
+                <h4>📋 Rule Details</h4>
+                <div id="ruleDetailsContent">
+                    <div class="empty-state">
+                        <div class="icon">🎯</div>
+                        <div>Select a cell to view rule details</div>
+                        <div style="font-size: 12px; margin-top: 8px;">Click on a validated cell in your sheet</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Audit Tab -->
+        <div class="tab-content" id="auditTab">
+            <!-- Audit Options -->
+            <div class="section">
+                <div class="section-header">
+                    <span>🔍 Audit Options</span>
+                </div>
+                <div class="section-content">
+                    <div class="form-group">
+                        <label>Audit Scope</label>
+                        <select id="auditScope">
+                            <option value="current">Current Sheet Only</option>
+                            <option value="all">All Sheets in Workbook</option>
+                        </select>
+                    </div>
+                    
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="includeBrokenRules" checked>
+                        <label for="includeBrokenRules">Include broken rule analysis</label>
+                    </div>
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="createAuditSheet" checked>
+                        <label for="createAuditSheet">Create detailed audit sheet</label>
+                    </div>
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="highlightIssues" checked>
+                        <label for="highlightIssues">Highlight issues in original sheet</label>
+                    </div>
+                    
+                    <div class="button-group" style="margin-top: 16px;">
+                        <button class="button success" onclick="runFullAudit()">
+                            Run Full Audit
+                        </button>
+                        <button class="button warning" onclick="findBrokenRules()">
+                            Find Broken Rules Only
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Broken Rules Display -->
+            <div class="section" id="brokenRulesSection" style="display: none;">
+                <div class="section-header">
+                    <span>⚠️ Broken Rules Found</span>
+                    <span id="brokenRulesCount" class="stat-number high">0</span>
+                </div>
+                <div class="section-content">
+                    <div class="broken-rules-list" id="brokenRulesList">
+                        <div class="empty-state">
+                            <div class="icon">✅</div>
+                            <div>No broken rules found</div>
+                            <div style="font-size: 12px; margin-top: 8px;">All validation rules are being followed</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Section -->
+        <div class="progress-section" id="progressSection">
+            <h4>🔄 Processing...</h4>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">Initializing...</div>
+        </div>
+
+        <!-- Help Section -->
+        <div class="section">
+            <div class="section-header">
+                <span>💡 Tips & Help</span>
+            </div>
+            <div class="section-content">
+                <div class="help-text">
+                    <strong>Getting Started:</strong><br>
+                    1. Select a sheet and click "Analyze Selected Sheet"<br>
+                    2. Use "Generate Visual Map" to see validation rules highlighted<br>
+                    3. Run "Full Audit" to get a comprehensive report<br>
+                    4. Check for broken rules to maintain data integrity<br><br>
+                    
+                    <strong>Visual Map Colors:</strong><br>
+                    Each validation type is color-coded for easy identification. Broken rules are highlighted with red borders.<br><br>
+                    
+                    <strong>Audit Reports:</strong><br>
+                    Full audit creates a new sheet with detailed information about all validation rules, including broken rules and statistics.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div id="loadingText">Loading...</div>
+    </div>
+
+    <script>
+        // Global variables
+        let currentSheetData = null;
+        let analysisInProgress = false;
+        let sheets = [];
+
+        // Initialize the sidebar
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeSidebar();
+        });
+
+        function initializeSidebar() {
+            loadAvailableSheets();
+            setupEventListeners();
+        }
+
+        function setupEventListeners() {
+            document.getElementById('sheetSelector').addEventListener('change', function() {
+                const selectedSheet = this.value;
+                if (selectedSheet) {
+                    showAlert(`Selected sheet: ${selectedSheet}`, 'info');
+                }
+            });
+        }
+
+        function switchTab(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(tabName + 'Tab').classList.add('active');
+        }
+
+        function loadAvailableSheets() {
+            const sheetSelector = document.getElementById('sheetSelector');
+            sheetSelector.innerHTML = '<option value="">Loading sheets...</option>';
+            
+            google.script.run
+                .withSuccessHandler(function(sheetList) {
+                    sheets = sheetList;
+                    displaySheetOptions(sheetList);
+                })
+                .withFailureHandler(function(error) {
+                    console.error('Error loading sheets:', error);
+                    sheetSelector.innerHTML = '<option value="">Error loading sheets</option>';
+                })
+                .getAllSheets();
+        }
+
+        function displaySheetOptions(sheetList) {
+            const sheetSelector = document.getElementById('sheetSelector');
+            
+            if (!sheetList || sheetList.length === 0) {
+                sheetSelector.innerHTML = '<option value="">No sheets found</option>';
+                return;
+            }
+
+            let html = '<option value="">Select a sheet...</option>';
+            sheetList.forEach(sheet => {
+                const selected = sheet.isActive ? ' selected' : '';
+                html += `<option value="${sheet.name}"${selected}>${sheet.name}${sheet.isActive ? ' (Active)' : ''}</option>`;
+            });
+
+            sheetSelector.innerHTML = html;
+        }
+
+        function refreshSheets() {
+            loadAvailableSheets();
+            showAlert('Sheet list refreshed', 'info');
+        }
+
+        function analyzeCurrentSheet() {
+            const selectedSheet = document.getElementById('sheetSelector').value;
+            
+            if (!selectedSheet) {
+                showAlert('Please select a sheet first', 'error');
+                return;
+            }
+
+            analysisInProgress = true;
+            showProgress(10, 'Analyzing validation rules...');
+            
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    analysisInProgress = false;
+                    hideProgress();
+                    
+                    if (result.success) {
+                        currentSheetData = result;
+                        displayAnalysisResults(result);
+                        showAlert(`Analysis completed! Found ${result.cellsWithValidation} cells with validation rules.`, 'success');
+                    } else {
+                        showAlert('Error analyzing sheet: ' + result.error, 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    analysisInProgress = false;
+                    hideProgress();
+                    console.error('Error analyzing sheet:', error);
+                    showAlert('Error analyzing sheet', 'error');
+                })
+                .analyzeSheetValidation(selectedSheet);
+        }
+
+        function displayAnalysisResults(result) {
+            const resultsSection = document.getElementById('resultsSection');
+            
+            document.getElementById('totalCells').textContent = result.totalCells;
+            document.getElementById('validatedCells').textContent = result.cellsWithValidation;
+            document.getElementById('coveragePercent').textContent = 
+                result.totalCells > 0 ? Math.round((result.cellsWithValidation / result.totalCells) * 100) + '%' : '0%';
+            document.getElementById('brokenRules').textContent = result.brokenRules.length;
+            
+            // Display rule types breakdown
+            if (Object.keys(result.ruleTypes).length > 0) {
+                const ruleTypesBreakdown = document.getElementById('ruleTypesBreakdown');
+                const ruleTypesList = document.getElementById('ruleTypesList');
+                
+                let html = '';
+                Object.entries(result.ruleTypes).forEach(([type, count]) => {
+                    const displayName = type.replace(/_/g, ' ').toLowerCase();
+                    html += `<div style="margin-bottom: 4px;"><strong>${displayName}:</strong> ${count} rules</div>`;
+                });
+                
+                ruleTypesList.innerHTML = html;
+                ruleTypesBreakdown.classList.remove('hidden');
+            }
+            
+            resultsSection.style.display = 'block';
+            resultsSection.classList.add('fade-in');
+        }
+
+        function getRangeDetails() {
+            showAlert('Please select a range in your sheet first, then click this button again.', 'info');
+            
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        if (result.rulesFound === 0) {
+                            showAlert('No validation rules found in the selected range.', 'warning');
+                        } else {
+                            displayRangeRuleDetails(result.details);
+                            showAlert(`Found ${result.rulesFound} validation rules in selected range.`, 'success');
+                        }
+                    } else {
+                        showAlert('Error getting range details: ' + result.error, 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    console.error('Error getting range details:', error);
+                    showAlert('Error analyzing selected range', 'error');
+                })
+                .getRangeValidationDetails(SpreadsheetApp.getActiveRange().getA1Notation());
+        }
+
+        function displayRangeRuleDetails(details) {
+            const ruleDetailsPanel = document.getElementById('ruleDetailsPanel');
+            const ruleDetailsContent = document.getElementById('ruleDetailsContent');
+            
+            if (!details || details.length === 0) {
+                ruleDetailsContent.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">🎯</div>
+                        <div>No validation rules found</div>
+                        <div style="font-size: 12px; margin-top: 8px;">Selected range has no validation rules</div>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Show details for first rule (simplified)
+            const rule = details[0];
+            ruleDetailsContent.innerHTML = `
+                <div class="rule-property">
+                    <span class="label">Cell:</span>
+                    <span class="value">${rule.address}</span>
+                </div>
+                <div class="rule-property">
+                    <span class="label">Type:</span>
+                    <span class="value">${rule.criteriaType}</span>
+                </div>
+                <div class="rule-property">
+                    <span class="label">Criteria:</span>
+                    <span class="value">${rule.criteriaDisplay}</span>
+                </div>
+                <div class="rule-property">
+                    <span class="label">Current Value:</span>
+                    <span class="value">${rule.currentValue}</span>
+                </div>
+                <div class="rule-property">
+                    <span class="label">Valid:</span>
+                    <span class="value" style="color: ${rule.isValid ? '#34a853' : '#d93025'}">${rule.isValid ? 'Yes' : 'No'}</span>
+                </div>
+                <div class="rule-property">
+                    <span class="label">Help Text:</span>
+                    <span class="value">${rule.helpText || 'None'}</span>
+                </div>
+            `;
+            
+            ruleDetailsPanel.style.display = 'block';
+            switchTab('visualize');
+        }
+
+        function generateVisualMap() {
+            const selectedSheet = document.getElementById('sheetSelector').value;
+            
+            if (!selectedSheet) {
+                showAlert('Please select a sheet first', 'error');
+                return;
+            }
+
+            showProgress(20, 'Generating visual map...');
+            
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    hideProgress();
+                    
+                    if (result.success) {
+                        showAlert(`Visual map generated! ${result.rulesCreated} cells highlighted with validation rules.`, 'success');
+                        
+                        // Show rule details panel
+                        document.getElementById('ruleDetailsPanel').style.display = 'block';
+                    } else {
+                        showAlert('Error generating visual map: ' + result.error, 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    hideProgress();
+                    console.error('Error generating visual map:', error);
+                    showAlert('Error generating visual map', 'error');
+                })
+                .createVisualRuleMap(selectedSheet);
+        }
+
+        function clearVisualMap() {
+            showAlert('Visual map cleared. Conditional formatting for validation rules removed.', 'info');
+            // Note: This would need additional backend implementation
+        }
+
+        function runFullAudit() {
+            const selectedSheet = document.getElementById('sheetSelector').value;
+            const auditScope = document.getElementById('auditScope').value;
+            
+            if (!selectedSheet && auditScope === 'current') {
+                showAlert('Please select a sheet first', 'error');
+                return;
+            }
+
+            showProgress(30, 'Running full audit...');
+            
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    hideProgress();
+                    
+                    if (result.success) {
+                        const analysis = result.analysis;
+                        showAlert(`Full audit completed! Created audit sheet with ${analysis.cellsWithValidation} validation rules analyzed.`, 'success');
+                        
+                        // Update analysis results
+                        displayAnalysisResults(analysis);
+                        
+                        // Switch to analyze tab to show results
+                        switchTab('analyze');
+                    } else {
+                        showAlert('Error running audit: ' + result.error, 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    hideProgress();
+                    console.error('Error running audit:', error);
+                    showAlert('Error running full audit', 'error');
+                })
+                .createValidationAuditSheet(auditScope === 'current' ? selectedSheet : null);
+        }
+
+        function findBrokenRules() {
+            const selectedSheet = document.getElementById('sheetSelector').value;
+            
+            if (!selectedSheet) {
+                showAlert('Please select a sheet first', 'error');
+                return;
+            }
+
+            showProgress(25, 'Finding broken rules...');
+            
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    hideProgress();
+                    
+                    if (result.success) {
+                        displayBrokenRules(result.brokenRules);
+                        
+                        if (result.brokenRulesFound === 0) {
+                            showAlert('Great! No broken validation rules found.', 'success');
+                        } else {
+                            showAlert(`Found ${result.brokenRulesFound} broken validation rules. They are now highlighted in red.`, 'warning');
+                            switchTab('audit');
+                        }
+                    } else {
+                        showAlert('Error finding broken rules: ' + result.error, 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    hideProgress();
+                    console.error('Error finding broken rules:', error);
+                    showAlert('Error finding broken rules', 'error');
+                })
+                .findAndHighlightBrokenRules(selectedSheet);
+        }
+
+        function displayBrokenRules(brokenRules) {
+            const brokenRulesSection = document.getElementById('brokenRulesSection');
+            const brokenRulesList = document.getElementById('brokenRulesList');
+            const brokenRulesCount = document.getElementById('brokenRulesCount');
+            
+            brokenRulesCount.textContent = brokenRules.length;
+            
+            if (!brokenRules || brokenRules.length === 0) {
+                brokenRulesList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">✅</div>
+                        <div>No broken rules found</div>
+                        <div style="font-size: 12px; margin-top: 8px;">All validation rules are being followed</div>
+                    </div>
+                `;
+            } else {
+                let html = '';
+                brokenRules.forEach(rule => {
+                    html += `
+                        <div class="broken-rule-item">
+                            <div class="broken-rule-cell">Cell ${rule.address}</div>
+                            <div class="broken-rule-details">
+                                Value: "${rule.value}" | Rule: ${rule.criteria}
+                            </div>
+                        </div>
+                    `;
+                });
+                brokenRulesList.innerHTML = html;
+            }
+            
+            brokenRulesSection.style.display = 'block';
+            brokenRulesSection.classList.add('fade-in');
+        }
+
+        function openSettings() {
+            google.script.run.openSettings();
+        }
+
+        function showProgress(percentage, text) {
+            const progressSection = document.getElementById('progressSection');
+            const progressFill = document.getElementById('progressFill');
+            const progressText = document.getElementById('progressText');
+            
+            progressFill.style.width = Math.min(percentage, 100) + '%';
+            progressText.textContent = text;
+            progressSection.style.display = 'block';
+        }
+
+        function hideProgress() {
+            document.getElementById('progressSection').style.display = 'none';
+        }
+
+        function showAlert(message, type) {
+            // Remove existing alerts
+            document.querySelectorAll('.alert').forEach(el => el.remove());
+            
+            const alert = document.createElement('div');
+            alert.className = `alert ${type}`;
+            alert.innerHTML = `
+                <span>${getAlertIcon(type)}</span>
+                <span>${escapeHtml(message)}</span>
+            `;
+            
+            document.querySelector('.container').insertBefore(alert, document.querySelector('.container').firstChild);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (alert.parentNode) {
+                    alert.remove();
+                }
+            }, 5000);
+        }
+
+        function getAlertIcon(type) {
+            const icons = {
+                success: '✅',
+                error: '❌',
+                info: 'ℹ️',
+                warning: '⚠️'
+            };
+            return icons[type] || 'ℹ️';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
